@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="uk">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Sim Game</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <h1>Sim — You VS computer (alpha-beta)</h1>
+    <div id="controls">
+        <label>level:
+            <select id="level">
+                <option value="easy">Easy</option>
+                <option value="medium" selected>Medium</option>
+                <option value="hard">Hard</option>
+            </select>
+        </label>
+        <label>Moves first:
+            <select id="starter">
+                <option value="human" selected>Player</option>
+                <option value="computer">PC</option>
+            </select>
+        </label>
+        <button class="btn" id="restart">Restart</button>
+    </div>
+
+    <div id="board">
+        <canvas id="c" width="640" height="420"></canvas>
+    </div>
+
+    <div id="log" class="small">Tip: клікніть по ребру між двома вузлами, щоб забарвити його.</div>
+
+    <script src="App.js"></script>
+</body>
+
+</html>

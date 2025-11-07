@@ -3,25 +3,24 @@ const ctx = canvas.getContext('2d');
 const W = canvas.width, H = canvas.height;
 const radius = 22;
 const nodes = [];
-const n = 6; // 6 vertices -> 15 edges
-const edges = []; // {a,b}
-const edgeIndex = {}; // map 'a-b' -> idx
-let redMask = 0, blueMask = 0; // bitmasks for edges
-let turn = 'human'; // 'human' or 'computer'
-let humanColor = 'red'; // human plays red, computer blue
+const n = 6; // 6 v 15 e
+const edges = [];
+const edgeIndex = {};
+let redMask = 0, blueMask = 0;
+let turn = 'human';
+let humanColor = 'red';
 let levelSelect = document.getElementById('level');
 let starterSelect = document.getElementById('starter');
 const restartBtn = document.getElementById('restart');
 const log = document.getElementById('log');
 
-// precompute node positions (circle)
+
 (function initNodes() {
     const cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 80;
     for (let i = 0; i < n; i++) {
         const ang = -Math.PI / 2 + i * (2 * Math.PI / n);
         nodes.push({ x: cx + R * Math.cos(ang), y: cy + R * Math.sin(ang) });
     }
-    // edges
     let idx = 0;
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
         edges.push({ a: i, b: j });
@@ -31,7 +30,7 @@ const log = document.getElementById('log');
     }
 })();
 
-const triangles = []; // list of triples of edge indices that form triangles
+const triangles = [];
 (function buildTriangles() {
     for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) {
         const e1 = edgeIndex[`${a}-${b}`];
@@ -43,10 +42,9 @@ const triangles = []; // list of triples of edge indices that form triangles
 
 function draw() {
     ctx.clearRect(0, 0, W, H);
-    // background
     ctx.fillStyle = '#e4e4e4ff';
     ctx.fillRect(0, 0, W, H);
-    // edges
+
     for (let i = 0; i < edges.length; i++) {
         const e = edges[i];
         const a = nodes[e.a], b = nodes[e.b];
@@ -66,7 +64,7 @@ function draw() {
         ctx.stroke();
         ctx.setLineDash([]);
     }
-    // nodes
+
     for (let i = 0; i < n; i++) {
         const p = nodes[i];
         ctx.beginPath();
@@ -87,13 +85,11 @@ function draw() {
 draw();
 
 function getEdgeAt(x, y) {
-    // find nearest line within tolerance
     const tol = 10;
     for (let i = 0; i < edges.length; i++) {
         const e = edges[i];
         const A = nodes[e.a], B = nodes[e.b];
         const d = pointLineDistance(x, y, A.x, A.y, B.x, B.y);
-        // also check projection within segment
         const proj = projectionFactor(x, y, A.x, A.y, B.x, B.y);
         if (d < tol && proj > 0 && proj < 1) return i;
     }
@@ -107,7 +103,6 @@ canvas.addEventListener('click', (ev) => {
     const idx = getEdgeAt(x, y);
     if (idx === null) return;
     if (((redMask >> idx) & 1) || ((blueMask >> idx) & 1)) { return; }
-    // make human move
     if (humanColor === 'red') redMask |= (1 << idx); else blueMask |= (1 << idx);
     draw();
     if (checkTriangle(humanColor)) {
@@ -127,7 +122,6 @@ function reset() {
     if (turn === 'computer') setTimeout(computerMove, 120);
 }
 
-// geometry helpers
 function pointLineDistance(px, py, x1, y1, x2, y2) {
     const A = px - x1, B = py - y1, C = x2 - x1, D = y2 - y1;
     const dot = A * C + B * D;
@@ -142,7 +136,6 @@ function projectionFactor(px, py, x1, y1, x2, y2) {
     const dot = A * C + B * D; const len2 = C * C + D * D; return dot / len2;
 }
 
-// game logic helpers
 function checkTriangle(color) {
     const mask = (color === 'red') ? redMask : blueMask;
     for (const tri of triangles) {
@@ -152,11 +145,9 @@ function checkTriangle(color) {
 }
 function isFull() { return ((redMask | blueMask) === ((1 << edges.length) - 1)); }
 
-// Computer move
 const memo = new Map();
 function computerMove() {
     const level = levelSelect.value;
-    // easy: random available edge
     const avail = availableEdges();
     if (avail.length === 0) { log.innerText = 'Нічия.'; return; }
     if (level === 'easy') {
@@ -166,16 +157,15 @@ function computerMove() {
         if (checkTriangle('blue')) { log.innerText = 'Комп\'ютер створив трикутник. Ви виграли!'; return; }
         turn = 'human'; log.innerText = 'Ваш хід.'; return;
     }
-    // medium/hard: alpha-beta
-    // medium: limited depth and small randomness
+
     const humanIsRed = (humanColor === 'red');
-    const maxDepth = (level === 'medium') ? 5 : 20; // 20 ~ effectively unlimited for 15 edges
+    const maxDepth = (level === 'medium') ? 5 : 20; // efficiency unlimited for 15 edges
     const start = performance.now();
     const stateKey = stateHash(redMask, blueMask, 'blue');
     const best = alphaBetaRoot(redMask, blueMask, maxDepth);
     const elapsed = Math.round(performance.now() - start);
     const chosen = best.move;
-    if (chosen == null) { // fallback
+    if (chosen == null) {
         const pick = avail[Math.floor(Math.random() * avail.length)];
         blueMask |= (1 << pick);
     } else {
@@ -193,20 +183,17 @@ function availableEdges() {
     return arr;
 }
 
-// Minimax with alpha-beta where computer is MAX
-// Utility: +1000 computer win, -1000 computer loss. Nonterminal -> heuristic.
-
 function stateHash(r, b, turnP) { return `${r}_${b}_${turnP}`; }
 
 function alphaBetaRoot(rMask, bMask, maxDepth) {
     const player = 'blue';
     let bestVal = -Infinity; let bestMove = null;
     const moves = availableEdgesFromMasks(rMask, bMask);
-    // move ordering: prefer moves that avoid making triangle
+
     for (const m of moves) {
         const newB = bMask | (1 << m);
         if (checkTriangleMask(newB, 'blue')) {
-            // this move loses immediately -> skip in ordering but may be only move
+            // instant loss
         }
     }
     for (const m of moves) {
@@ -224,10 +211,9 @@ function alphaBetaRoot(rMask, bMask, maxDepth) {
 }
 
 function alphaBeta(rMask, bMask, depth, maxDepth, alpha, beta, turnPlayer) {
-    // turnPlayer: 'human' (red) or 'computer' (blue) thinking
     const key = stateHash(rMask, bMask, turnPlayer) + '_' + depth;
     if (memo.has(key)) return memo.get(key);
-    // terminal checks
+
     if (checkTriangleMask(bMask, 'blue')) { memo.set(key, -1000); return -1000; }
     if (checkTriangleMask(rMask, 'red')) { memo.set(key, 1000); return 1000; }
     const used = rMask | bMask;
@@ -239,7 +225,7 @@ function alphaBeta(rMask, bMask, depth, maxDepth, alpha, beta, turnPlayer) {
         const moves = availableEdgesFromMasks(rMask, bMask);
         for (const m of moves) {
             const nb = bMask | (1 << m);
-            // if creating triangle for computer -> losing immediate
+
             if (checkTriangleMask(nb, 'blue')) { value = Math.max(value, -1000); alpha = Math.max(alpha, value); if (alpha >= beta) break; continue; }
             const v = alphaBeta(rMask, nb, depth + 1, maxDepth, alpha, beta, 'human');
             value = Math.max(value, v);
@@ -248,7 +234,7 @@ function alphaBeta(rMask, bMask, depth, maxDepth, alpha, beta, turnPlayer) {
         }
         memo.set(key, value); return value;
     } else {
-        // human (red) tries to maximize their utility -> which is negative for computer
+
         let value = Infinity;
         const moves = availableEdgesFromMasks(rMask, bMask);
         for (const m of moves) {
@@ -275,20 +261,17 @@ function checkTriangleMask(mask, color) {
 }
 
 function heuristic(rMask, bMask) {
-    // prefer states where computer has fewer '2-of-3' nearly-complete triangles and opponent has more dangerous ones for opponent
     let score = 0;
     for (const tri of triangles) {
         const rCount = (((rMask >> tri[0]) & 1) + ((rMask >> tri[1]) & 1) + ((rMask >> tri[2]) & 1));
         const bCount = (((bMask >> tri[0]) & 1) + ((bMask >> tri[1]) & 1) + ((bMask >> tri[2]) & 1));
-        if (bCount === 2 && rCount === 0) score += 30; // computer close to losing (has 2 edges) => bad
-        if (rCount === 2 && bCount === 0) score -= 40; // human close to losing => good for computer
-        // also small contributions from single edges
+        if (bCount === 2 && rCount === 0) score += 30;
+        if (rCount === 2 && bCount === 0) score -= 40;
         score += (bCount - rCount) * 3;
     }
     return score;
 }
 
-// small UI: when starter/level change
 levelSelect.addEventListener('change', () => { memo.clear(); log.innerText = 'Level: ' + levelSelect.value; });
 starterSelect.addEventListener('change', () => { });
 
